@@ -49,3 +49,5 @@ app.*.map.json
 backend/.env
 google-services.json
 firebase_options.dart
+
+backend/node_modules
