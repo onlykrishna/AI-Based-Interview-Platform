@@ -1,0 +1,25 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Resumes - only user can upload/delete their own
+    match /resumes/{userId}/{allPaths=**} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // Interviews - only user can upload audio for their interviews
+    match /interviews/{userId}/{interviewId}/{allPaths=**} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // Reports - only user can read their reports
+    match /reports/{userId}/{reportId} {
+      allow read: if request.auth.uid == userId;
+      allow write: if false; // Only backend writes
+    }
+
+    // Deny all other access
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
