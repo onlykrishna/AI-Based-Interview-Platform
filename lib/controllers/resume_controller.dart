@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:file_picker/file_picker.dart';
 import '../services/firebase/storage_service.dart';
 import '../services/firebase/firestore_service.dart';
 import '../services/firebase/firebase_service.dart';
+import '../utils/app_routes.dart';
 
 class ResumeController extends GetxController {
   final StorageService _storageService = Get.find<StorageService>();
@@ -70,17 +72,33 @@ class ResumeController extends GetxController {
       );
 
       // Save metadata to Firestore
-      final docRef = await _firestoreService.saveResume(userId, {
+      final resumeDocId = await _firestoreService.saveResume(userId, {
         'fileName': file.name,
         'fileUrl': fileUrl,
         'fileSize': file.size,
         'mimeType': file.extension,
       });
 
-      resumeId.value = docRef;
+      // Create an actual interview session record
+      final sessionDocId = await _firestoreService.createInterview(userId, {
+        'resumeId': resumeDocId,
+        'jobTitle': 'Senior Flutter Developer', // Mocked for now, could be dynamic
+        'status': 'starting',
+      });
 
-      // Navigate to next step
-      Get.toNamed('/resume-preview', arguments: {'resumeId': docRef});
+      print('✓ Interview session created: $sessionDocId');
+      Get.snackbar(
+        'Session Initialized',
+        'Your interview session is ready. Good luck!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.withOpacity(0.8),
+        colorText: Colors.white,
+      );
+
+      resumeId.value = resumeDocId;
+
+      // Navigate to next step using the interview session ID
+      Get.offNamed(AppRoutes.interviewQuestion, arguments: {'resumeId': sessionDocId});
     } catch (e) {
       errorMessage.value = e.toString();
     } finally {

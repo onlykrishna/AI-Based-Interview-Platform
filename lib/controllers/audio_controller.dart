@@ -3,6 +3,7 @@ import '../services/audio/audio_service.dart';
 import '../services/audio/tts_service.dart';
 import '../services/audio/recording_service.dart';
 import '../services/firebase/storage_service.dart';
+import '../services/socket_service.dart';
 import 'dart:io';
 
 class AudioController extends GetxController {
@@ -143,6 +144,48 @@ class AudioController extends GetxController {
       return null;
     }*/
     return null; // Stub for now
+  }
+
+  /// Start real-time voice streaming (Phase 4)
+  Future<bool> startRealTimeStreaming(String interviewId) async {
+    try {
+      currentAudioStatus.value = 'recording';
+      errorMessage.value = '';
+
+      final success = await recordingService.startStreaming();
+      if (!success) {
+        currentAudioStatus.value = 'idle';
+        return false;
+      }
+
+      // Listen to audio level for UI
+      recordingService.audioLevel.listen((level) {
+        audioLevel.value = level;
+      });
+
+      // Listen to chunks and emit to socket
+      final socketService = Get.find<SocketService>();
+      recordingService.audioChunkStream.listen((chunk) {
+        if (currentAudioStatus.value == 'recording') {
+          socketService.emitAudioChunk(interviewId, chunk);
+        }
+      });
+
+      print('✓ Real-time streaming started and connected to socket');
+      return true;
+    } catch (e) {
+      errorMessage.value = 'Failed to start streaming: $e';
+      currentAudioStatus.value = 'idle';
+      print('Streaming Start Error: $e');
+      return false;
+    }
+  }
+
+  /// Stop streaming
+  Future<void> stopStreaming() async {
+    await recordingService.stopRecording();
+    currentAudioStatus.value = 'idle';
+    audioLevel.value = 0.0;
   }
 
   /// Get formatted recording duration

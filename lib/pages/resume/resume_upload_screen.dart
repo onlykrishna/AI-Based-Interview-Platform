@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:dotted_border/dotted_border.dart';
 import '../../controllers/resume_controller.dart';
-import '../../widgets/custom/custom_button.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_dimensions.dart';
+import '../../widgets/glass_container.dart';
 
 class ResumeUploadScreen extends StatelessWidget {
   const ResumeUploadScreen({Key? key}) : super(key: key);
@@ -14,129 +13,203 @@ class ResumeUploadScreen extends StatelessWidget {
     final resumeController = Get.put(ResumeController());
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Colors.white,
-        title: const Text(
-          'Upload Resume',
-          style: TextStyle(color: AppColors.dark, fontWeight: FontWeight.bold),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: AppColors.dark),
-          onPressed: Get.back,
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppDimensions.paddingLarge),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Progress Indicator
-            _buildProgressIndicator(),
-            const SizedBox(height: AppDimensions.spacingXLarge),
-
-            // Header
-            const Text(
-              'Step 1 of 3: Resume',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: AppColors.dark,
+      backgroundColor: AppColors.background,
+      body: Stack(
+        children: [
+          // Background Glows
+          Positioned(
+            top: -100,
+            right: -50,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.primaryBlue.withOpacity(0.15),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primaryBlue.withOpacity(0.1),
+                    blurRadius: 100,
+                    spreadRadius: 50,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Text(
-              'Upload your resume (PDF format)',
-              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+          ),
+
+          SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 20),
+                  IconButton(
+                    onPressed: () => Get.back(),
+                    icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(height: 40),
+                  const Text(
+                    'Upload Your\nResume',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 36,
+                      fontWeight: FontWeight.bold,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Our AI will analyze your experience to tailor the interview questions.',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.6),
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 40),
+
+                  // Progress Indicator
+                  _buildProgressIndicator(),
+                  const SizedBox(height: 40),
+
+                  // Upload Area
+                  Obx(() {
+                    if (resumeController.selectedResume.value == null) {
+                      return _buildUploadArea(resumeController);
+                    } else {
+                      return _buildFilePreview(resumeController);
+                    }
+                  }),
+                  const SizedBox(height: 24),
+
+                  // Error Message
+                  Obx(() {
+                    if (resumeController.errorMessage.value.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.1),
+                        border: Border.all(color: Colors.red.withOpacity(0.3)),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.error_outline, color: Colors.redAccent, size: 20),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              resumeController.errorMessage.value,
+                              style: const TextStyle(color: Colors.redAccent, fontSize: 14),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 40),
+
+                  // Next Button
+                  Obx(() {
+                    return Container(
+                      width: double.infinity,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: resumeController.selectedResume.value != null
+                              ? [AppColors.primaryBlue, AppColors.neonCyan]
+                              : [AppColors.surface, AppColors.surface],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: resumeController.selectedResume.value != null ? [
+                          BoxShadow(
+                            color: AppColors.primaryBlue.withOpacity(0.3),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ] : [],
+                      ),
+                      child: ElevatedButton(
+                        onPressed: resumeController.selectedResume.value != null && !resumeController.isLoading.value
+                            ? () => resumeController.uploadAndProceed()
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          shadowColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: resumeController.isLoading.value
+                            ? const CircularProgressIndicator(color: Colors.white)
+                            : const Text(
+                                'Next Step',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 40),
+                ],
+              ),
             ),
-            const SizedBox(height: AppDimensions.spacingXLarge),
-
-            // Upload Area
-            Obx(() {
-              if (resumeController.selectedResume.value == null) {
-                return _buildUploadArea(resumeController);
-              } else {
-                return _buildFilePreview(resumeController);
-              }
-            }),
-            const SizedBox(height: AppDimensions.spacingXLarge),
-
-            // Error Message
-            Obx(() {
-              if (resumeController.errorMessage.value.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return Container(
-                padding: const EdgeInsets.all(AppDimensions.paddingMedium),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  border: Border.all(color: Colors.red),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  resumeController.errorMessage.value,
-                  style: const TextStyle(color: Colors.red, fontSize: 14),
-                ),
-              );
-            }),
-            const SizedBox(height: AppDimensions.spacingXLarge),
-
-            // Next Button
-            Obx(() {
-              return CustomButton(
-                label: 'Next',
-                isLoading: resumeController.isLoading.value,
-                onPressed: resumeController.selectedResume.value != null
-                    ? () => resumeController.uploadAndProceed()
-                    : null,
-                width: double.infinity,
-              );
-            }),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildProgressIndicator() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(
-          children: [
-            for (int i = 1; i <= 3; i++)
-              Expanded(
-                child: Column(
-                  children: [
-                    Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: i <= 1 ? AppColors.primary : Colors.grey[300],
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      i == 1
-                          ? 'Resume'
-                          : i == 2
-                          ? 'Details'
-                          : 'Setup',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: i <= 1 ? AppColors.primary : Colors.grey,
-                        fontWeight: i <= 1
-                            ? FontWeight.bold
-                            : FontWeight.normal,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+        _buildStepIndicator('Resume', true),
+        _buildStepDivider(false),
+        _buildStepIndicator('Setup', false),
+        _buildStepDivider(false),
+        _buildStepIndicator('Final', false),
+      ],
+    );
+  }
+
+  Widget _buildStepIndicator(String label, bool isActive) {
+    return Column(
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isActive ? AppColors.neonCyan : Colors.white24,
+            boxShadow: isActive ? [
+              BoxShadow(color: AppColors.neonCyan.withOpacity(0.5), blurRadius: 10)
+            ] : [],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: TextStyle(
+            color: isActive ? Colors.white : Colors.white24,
+            fontSize: 10,
+            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildStepDivider(bool isCompleted) {
+    return Expanded(
+      child: Container(
+        height: 1,
+        margin: const EdgeInsets.only(bottom: 18),
+        color: isCompleted ? AppColors.neonCyan : Colors.white12,
+      ),
     );
   }
 
@@ -144,40 +217,44 @@ class ResumeUploadScreen extends StatelessWidget {
     return GestureDetector(
       onTap: controller.pickResume,
       child: DottedBorder(
-        color: AppColors.primary,
+        color: AppColors.primaryBlue.withOpacity(0.5),
         borderType: BorderType.RRect,
-        radius: const Radius.circular(12),
+        radius: const Radius.circular(24),
         dashPattern: const [8, 4],
         strokeWidth: 2,
-        child: Container(
-          padding: const EdgeInsets.all(AppDimensions.paddingXLarge),
+        child: GlassContainer(
           width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 60),
+          color: AppColors.cardBg,
+          opacity: 0.4,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.cloud_upload_outlined,
-                size: 48,
-                color: AppColors.primary,
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryBlue.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.cloud_upload_outlined,
+                  size: 40,
+                  color: AppColors.neonCyan,
+                ),
               ),
-              const SizedBox(height: AppDimensions.spacingMedium),
+              const SizedBox(height: 24),
               const Text(
-                'Select File',
+                'Upload PDF Resume',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.dark,
+                  color: Colors.white,
                 ),
               ),
-              const SizedBox(height: AppDimensions.spacingSmall),
+              const SizedBox(height: 8),
               Text(
-                'Click to browse or drag & drop PDF',
-                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
-              ),
-              const SizedBox(height: AppDimensions.spacingMedium),
-              Text(
-                'File size: Max 5MB | Format: PDF only',
-                style: TextStyle(fontSize: 12, color: Colors.grey[500]),
+                'Max size: 5MB',
+                style: TextStyle(fontSize: 14, color: Colors.white.withOpacity(0.4)),
               ),
             ],
           ),
@@ -189,29 +266,26 @@ class ResumeUploadScreen extends StatelessWidget {
   Widget _buildFilePreview(ResumeController controller) {
     final resume = controller.selectedResume.value;
 
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.paddingMedium),
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        border: Border.all(color: Colors.grey[300]!),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return GlassContainer(
+      padding: const EdgeInsets.all(20),
+      color: AppColors.cardBg,
+      opacity: 0.6,
       child: Row(
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 50,
+            height: 50,
             decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
+              color: Colors.redAccent.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
-              Icons.description_outlined,
-              color: AppColors.primary,
-              size: 24,
+              Icons.picture_as_pdf,
+              color: Colors.redAccent,
+              size: 28,
             ),
           ),
-          const SizedBox(width: AppDimensions.paddingMedium),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,9 +293,9 @@ class ResumeUploadScreen extends StatelessWidget {
                 Text(
                   resume?.name ?? 'resume.pdf',
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.dark,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -229,14 +303,14 @@ class ResumeUploadScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   '${(resume?.size ?? 0) ~/ 1024} KB',
-                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.4)),
                 ),
               ],
             ),
           ),
           IconButton(
             onPressed: controller.clearResume,
-            icon: const Icon(Icons.close, color: Colors.red),
+            icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
           ),
         ],
       ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/firebase/auth_service.dart';
 import '../models/user_model.dart';
 import '../services/firebase/firebase_service.dart';
+import '../theme/app_colors.dart';
 
 class AuthController extends GetxController {
   final AuthService _authService = Get.find<AuthService>();
@@ -84,8 +85,14 @@ class AuthController extends GetxController {
       passwordController.clear();
       fullNameController.clear();
 
-      // Navigate to home
-      Get.offNamed('/home');
+      // Navigate based on profile status
+      if (user.role == 'admin') {
+        Get.offAllNamed('/admin');
+      } else if (!user.isProfileComplete) {
+        Get.offAllNamed('/profile-complete');
+      } else {
+        Get.offAllNamed('/home');
+      }
     } catch (e) {
       errorMessage.value = e.toString().replaceAll('Exception: ', '');
     } finally {
@@ -117,8 +124,14 @@ class AuthController extends GetxController {
       emailController.clear();
       passwordController.clear();
 
-      // Navigate to home
-      Get.offNamed('/home');
+      // Navigate based on profile status
+      if (user.role == 'admin') {
+        Get.offAllNamed('/admin');
+      } else if (!user.isProfileComplete) {
+        Get.offAllNamed('/profile-complete');
+      } else {
+        Get.offAllNamed('/home');
+      }
     } catch (e) {
       errorMessage.value = e.toString().replaceAll('Exception: ', '');
     } finally {
@@ -151,6 +164,8 @@ class AuthController extends GetxController {
         'Success',
         'Password reset link sent to $email',
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColors.success,
+        colorText: Colors.white,
       );
     } catch (e) {
       errorMessage.value = e.toString();

@@ -13,73 +13,120 @@ class RecordingService extends GetxController {
   final RxInt recordingDuration = 0.obs; // in seconds
   final RxString recordingPath = ''.obs;
   final RxString errorMessage = ''.obs;
+  final RxDouble audioLevel = 0.0.obs;
 
   late Timer _durationTimer;
+  late Timer _amplitudeTimer;
+  StreamSubscription<List<int>>? _audioSubscription;
 
-  /// Start recording audio
+  // Stream controller for audio chunks to be consumed by other services
+  final _chunkController = StreamController<List<int>>.broadcast();
+  Stream<List<int>> get audioChunkStream => _chunkController.stream;
+
+  /// Start recording audio to a file (Legacy/Hybrid)
   Future<bool> startRecording() async {
     try {
-      // Check microphone permission
       final status = await Permission.microphone.request();
       if (!status.isGranted) {
         errorMessage.value = 'Microphone permission denied';
         return false;
       }
 
-      // Get recording path
       final tempDir = await getTemporaryDirectory();
       final fileName = 'response_${DateTime.now().millisecondsSinceEpoch}.wav';
       final filePath = '${tempDir.path}/$fileName';
 
-      // Start recording
       await _audioRecorder.start(
         const RecordConfig(
           encoder: AudioEncoder.wav,
           bitRate: 128000,
-          sampleRate: 16000, // 16kHz for speech
+          sampleRate: 16000,
         ),
         path: filePath,
       );
 
-      recordingPath.value = filePath;
-      recordingDuration.value = 0;
-      isRecording.value = true;
-      errorMessage.value = '';
-
-      // Start duration timer
-      _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-        if (isRecording.value) {
-          recordingDuration.value++;
-        }
-      });
-
-      print('✓ Recording started: $filePath');
+      _startCommonRecordingTasks(filePath);
       return true;
     } catch (e) {
       errorMessage.value = 'Failed to start recording: $e';
       isRecording.value = false;
-      print('Recording Start Error: $e');
       return false;
     }
   }
 
-  /// Stop recording and return file path
+  /// Start streaming audio in real-time (Phase 4 WebSocket Flow)
+  Future<bool> startStreaming() async {
+    try {
+      final status = await Permission.microphone.request();
+      if (!status.isGranted) {
+        errorMessage.value = 'Microphone permission denied';
+        return false;
+      }
+
+      // Start stream from recorder
+      final stream = await _audioRecorder.startStream(
+        const RecordConfig(
+          encoder: AudioEncoder.pcm16bits, // Best for streaming/STT
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+      );
+
+      _audioSubscription = stream.listen((chunk) {
+        _chunkController.add(chunk);
+      });
+
+      _startCommonRecordingTasks('');
+      print('✓ Real-time audio streaming started');
+      return true;
+    } catch (e) {
+      errorMessage.value = 'Failed to start streaming: $e';
+      isRecording.value = false;
+      print('Streaming Start Error: $e');
+      return false;
+    }
+  }
+
+  void _startCommonRecordingTasks(String path) {
+    recordingPath.value = path;
+    recordingDuration.value = 0;
+    isRecording.value = true;
+    errorMessage.value = '';
+
+    // Start duration timer
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (isRecording.value) {
+        recordingDuration.value++;
+      }
+    });
+
+    // Start amplitude polling for UI visualizer
+    _amplitudeTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) async {
+      if (isRecording.value) {
+        final amp = await _audioRecorder.getAmplitude();
+        // Convert dB to 0.0 - 1.0 range (approximate)
+        // dB is usually -160 to 0. We'll map -40 to 0 to 0 to 1
+        double level = (amp.current + 40) / 40;
+        audioLevel.value = level.clamp(0.0, 1.0);
+      }
+    });
+  }
+
+  /// Stop recording/streaming
   Future<String?> stopRecording() async {
     try {
       if (_durationTimer.isActive) _durationTimer.cancel();
+      if (_amplitudeTimer.isActive) _amplitudeTimer.cancel();
+      await _audioSubscription?.cancel();
       
       final path = await _audioRecorder.stop();
       isRecording.value = false;
+      audioLevel.value = 0.0;
 
-      if (path != null) {
-        print('✓ Recording stopped: $path');
-        return path;
-      }
-      return null;
+      return path;
     } catch (e) {
-      errorMessage.value = 'Failed to stop recording: $e';
+      errorMessage.value = 'Failed to stop: $e';
       isRecording.value = false;
-      print('Recording Stop Error: $e');
       return null;
     }
   }
@@ -88,26 +135,24 @@ class RecordingService extends GetxController {
   Future<void> cancelRecording() async {
     try {
       if (_durationTimer.isActive) _durationTimer.cancel();
+      if (_amplitudeTimer.isActive) _amplitudeTimer.cancel();
+      await _audioSubscription?.cancel();
       await _audioRecorder.stop();
       
-      // Delete the file
       if (recordingPath.value.isNotEmpty) {
         final file = File(recordingPath.value);
-        if (await file.exists()) {
-          await file.delete();
-        }
+        if (await file.exists()) await file.delete();
       }
 
       isRecording.value = false;
       recordingPath.value = '';
       recordingDuration.value = 0;
-      print('✓ Recording cancelled');
+      audioLevel.value = 0.0;
     } catch (e) {
       print('Cancel Error: $e');
     }
   }
 
-  /// Get recording duration in formatted string
   String getFormattedDuration() {
     final minutes = recordingDuration.value ~/ 60;
     final seconds = recordingDuration.value % 60;
@@ -117,9 +162,10 @@ class RecordingService extends GetxController {
   @override
   void onClose() {
     _audioRecorder.dispose();
-    if (_durationTimer.isActive) {
-      _durationTimer.cancel();
-    }
+    _durationTimer.cancel();
+    _amplitudeTimer.cancel();
+    _audioSubscription?.cancel();
+    _chunkController.close();
     super.onClose();
   }
 }

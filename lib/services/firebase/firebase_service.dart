@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'firebase_options.dart';
 
 class FirebaseService {
@@ -12,7 +13,25 @@ class FirebaseService {
   // Initialization
   static Future<void> initialize() async {
     try {
-      await Firebase.initializeApp();
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+
+      // Initialize App Check
+      await FirebaseAppCheck.instance.activate(
+        androidProvider: AndroidProvider.debug,
+        appleProvider: AppleProvider.debug,
+      );
+      
+      // Print debug token for easy copy-paste to Firebase Console
+      try {
+        final token = await FirebaseAppCheck.instance.getToken();
+        print('--- FIREBASE APP CHECK DEBUG TOKEN ---');
+        print(token);
+        print('---------------------------------------');
+      } catch (e) {
+        print('Failed to get App Check token: $e');
+      }
 
       // Enable offline persistence for Firestore
       FirebaseFirestore.instance.settings = const Settings(
